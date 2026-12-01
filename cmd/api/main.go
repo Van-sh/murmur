@@ -1,0 +1,83 @@
+package main
+
+import (
+	"cmp"
+	"context"
+	"errors"
+	"fmt"
+	"log/slog"
+	"net/http"
+	"os"
+	"os/signal"
+	"syscall"
+	"time"
+
+	"github.com/Van-sh/murmur/internal/platform/postgres"
+	"github.com/Van-sh/murmur/internal/posts"
+	"github.com/Van-sh/murmur/internal/users"
+)
+
+func run() error {
+	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
+	defer stop()
+
+	dbUrl := os.Getenv("DATABASE_URL")
+	if dbUrl == "" {
+		return errors.New("DATABASE_URL is not set")
+	}
+
+	addr := ":" + cmp.Or(os.Getenv("PORT"), "3435")
+
+	pool, err := postgres.Connect(ctx, dbUrl)
+	if err != nil {
+		return fmt.Errorf("connect to postgres: %w", err)
+	}
+	defer pool.Close()
+
+	if err := postgres.Migrate(dbUrl); err != nil {
+		return fmt.Errorf("migrate: %w", err)
+	}
+
+	mux := http.NewServeMux()
+	u := users.New(pool)
+	mux.HandleFunc("POST /users", u.Create)
+	p := posts.New(pool)
+	mux.HandleFunc("POST /posts", u.Auth(p.Create))
+	mux.HandleFunc("GET /users/{handle}/posts", p.List)
+	
+	srv := http.Server{
+		Addr:              addr,
+		Handler:           mux,
+		ReadHeaderTimeout: 5 * time.Second,
+		ReadTimeout:       10 * time.Second,
+		WriteTimeout:      10 * time.Second,
+		IdleTimeout:       time.Minute,
+	}
+
+	errc := make(chan error, 1)
+	go func() {
+		errc <- srv.ListenAndServe()
+	}()
+	slog.Info("listening", "addr", addr)
+
+	select {
+	case err := <-errc:
+		return err
+	case <-ctx.Done():
+		stop()
+	}
+
+	slog.Info("shutting down")
+	shutdownCtx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+
+	return srv.Shutdown(shutdownCtx)
+}
+
+func main() {
+	slog.SetDefault(slog.New(slog.NewJSONHandler(os.Stdout, nil)))
+	if err := run(); err != nil {
+		slog.Error("murmur stopped", "error", err)
+		os.Exit(1)
+	}
+}

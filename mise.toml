@@ -1,0 +1,25 @@
+[tools]
+docker-cli = "29.10.1"
+go = "1.27.4"
+
+[env]
+DATABASE_URL = "postgres://murmur:murmur@localhost:5433/murmur?sslmode=disable&connect_timeout=5"
+
+[tasks.up]
+description = "Start Postgres and wait until it is ready"
+run = "docker compose up -d --wait"
+
+[tasks.down]
+description = "Stop postgres (the data stays in it's volume)"
+run = "docker compose down"
+
+[tasks.run]
+description = "build the API into bin/ and run it"
+depends = ["up"]
+run = "go build -o ./bin/api ./cmd/api/ && ./bin/api"
+
+[tasks.test]
+run = "go test -race ./..."
+
+[tasks.vet]
+run = "go vet ./... && echo ok"
