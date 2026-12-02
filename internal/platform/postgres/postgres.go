@@ -13,7 +13,10 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
-const UNIQUE_VIOLATION_ERROR = "23505"
+const (
+	UNIQUE_VIOLATION_ERROR   = "23505"
+	DUPLICATE_DATABASE_ERROR = "42P04"
+)
 
 // Connect opens a pool and checks that the dataase answers.
 func Connect(ctx context.Context, url string) (*pgxpool.Pool, error) {

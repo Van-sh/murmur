@@ -70,6 +70,7 @@ func (h *Handler) Auth(next http.HandlerFunc) http.HandlerFunc {
 		token, ok := strings.CutPrefix(r.Header.Get("Authorization"), "Bearer ")
 		if !ok {
 			httpx.Error(w, http.StatusUnauthorized, "missing bearer token")
+			return
 		}
 
 		hash := sha256.Sum256([]byte(token))

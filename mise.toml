@@ -18,6 +18,9 @@ description = "build the API into bin/ and run it"
 depends = ["up"]
 run = "go build -o ./bin/api ./cmd/api/ && ./bin/api"
 
+[tasks.format]
+run = "go fmt ./..."
+
 [tasks.test]
 run = "go test -race ./..."
 
