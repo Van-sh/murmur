@@ -6,9 +6,9 @@ create table users (
 );
 
 create table posts (
-   id      uuid primary key default uuidv7(),
-   user_id uuid not null references users(id),
-   body    text not null check (char_length(body) between 1 and 280),
+   id         uuid        primary key default uuidv7(),
+   user_id    uuid        not null references users(id),
+   body       text        not null check (char_length(body) between 1 and 280),
    created_at timestamptz not null default now()
 );
 
